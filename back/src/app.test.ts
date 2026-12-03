@@ -321,6 +321,14 @@ test("auth sessions, roles, publication, and resource access are enforced", asyn
   });
   assert.equal(madePublic.status, 200);
   assert.equal(madePublic.body.isPublic, true);
+  const publicStats = await request(baseUrl, "/api/public-stats");
+  assert.equal(publicStats.status, 200);
+  assert.deepEqual(publicStats.body, {
+    publicBooks: 1,
+    publicChapters: 1,
+    publicScenes: 1,
+    charactersWritten: "30",
+  });
   const publicListing = await request(baseUrl, "/api/books");
   assert.equal(publicListing.status, 200);
   assert.equal(
@@ -334,10 +342,13 @@ test("auth sessions, roles, publication, and resource access are enforced", asyn
     ).update,
     undefined,
   );
-  assert.equal(
-    (await request(baseUrl, `/api/books/${bookId}`)).status,
-    200,
-  );
+  const publicBookDetail = await request(baseUrl, `/api/books/${bookId}`);
+  assert.equal(publicBookDetail.status, 200);
+  const publicChapters = publicBookDetail.body.chapters as unknown[];
+  assert.equal(publicChapters.length, 1);
+  const publicChapter = asRecord(publicChapters[0]);
+  assert.equal(publicChapter.title, "Revised Chapter");
+  assert.equal((publicChapter.scenes as unknown[]).length, 1);
   assert.equal(
     (await request(baseUrl, `/api/books/${privateBookId}`)).status,
     404,

@@ -41,6 +41,25 @@ export class InMemoryPrisma {
   readonly chapter = this.delegate("chapter");
   readonly scene = this.delegate("scene");
 
+  async $queryRaw<T = unknown>(): Promise<T> {
+    const charactersWritten = this.rows.scene.reduce((total, scene) => {
+      const chapter = this.rows.chapter.find(
+        (candidate) => candidate.id === scene.chapterId,
+      );
+      const book = this.rows.book.find(
+        (candidate) => candidate.id === chapter?.bookId,
+      );
+
+      return book?.isPublic === true
+        ? total + Array.from(String(scene.content ?? "")).length
+        : total;
+    }, 0);
+
+    return [
+      { charactersWritten: String(charactersWritten) },
+    ] as unknown as T;
+  }
+
   userIdFor(email: string): string | undefined {
     return this.rows.user.find((user) => user.email === email)?.id as string | undefined;
   }

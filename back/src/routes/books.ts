@@ -61,6 +61,36 @@ export function createBooksRouter(
 ): Router {
   const router = Router();
 
+  router.get("/public-stats", async (_request, response) => {
+    const publicBookWhere = { isPublic: true };
+    const [
+      publicBooks,
+      publicChapters,
+      publicScenes,
+      characterTotals,
+    ] = await Promise.all([
+      prisma.book.count({ where: publicBookWhere }),
+      prisma.chapter.count({ where: { book: { is: publicBookWhere } } }),
+      prisma.scene.count({
+        where: { chapter: { is: { book: { is: publicBookWhere } } } },
+      }),
+      prisma.$queryRaw<Array<{ charactersWritten: string }>>`
+        SELECT COALESCE(SUM(char_length(scene."content")), 0)::text AS "charactersWritten"
+        FROM "Scene" AS scene
+        INNER JOIN "Chapter" AS chapter ON chapter."id" = scene."chapterId"
+        INNER JOIN "Book" AS book ON book."id" = chapter."bookId"
+        WHERE book."isPublic" = true
+      `,
+    ]);
+
+    response.json({
+      publicBooks,
+      publicChapters,
+      publicScenes,
+      charactersWritten: characterTotals[0]?.charactersWritten ?? "0",
+    });
+  });
+
   router.get(
     "/books",
     optionalAuthenticate(secret, prisma),

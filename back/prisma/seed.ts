@@ -23,6 +23,7 @@ type StorySeed = {
   book: string;
   author: string;
   description: string;
+  isPublic: boolean;
   chapters: Array<[string, string]>;
 };
 
@@ -33,6 +34,7 @@ const stories: StorySeed[] = [
     book: "The Lanterns of Grey Harbor",
     author: "Mara Vaitkus",
     description: "A harbor keeper follows a pattern of lights that should not exist.",
+    isPublic: true,
     chapters: [
       ["The Unlit Beacon", "A storm leaves the old north beacon dark, although its lamp was inspected that morning."],
       ["A Message in Glass", "A sealed bottle washes ashore with a chart of the harbor drawn from memory."],
@@ -47,6 +49,7 @@ const stories: StorySeed[] = [
     book: "The Clockmaker's Last Hour",
     author: "Jonas Petrauskas",
     description: "An apprentice repairs a clock that seems to remember its former owners.",
+    isPublic: true,
     chapters: [
       ["The Stopped Clock", "A clock delivered for repair stops at the exact hour the workshop was founded."],
       ["Inside the Case", "A hidden compartment holds a careful list of names and dates."],
@@ -61,6 +64,7 @@ const stories: StorySeed[] = [
     book: "The Red Cedar Station",
     author: "Egle Kazlauskiene",
     description: "A remote railway station receives a train omitted from every timetable.",
+    isPublic: true,
     chapters: [
       ["The Unlisted Train", "A train arrives at a station that has been closed to passengers for twenty years."],
       ["The Empty Carriage", "The station agent finds a warm cup and a fresh ticket in an otherwise empty carriage."],
@@ -75,6 +79,7 @@ const stories: StorySeed[] = [
     book: "Letters from the Winter Orchard",
     author: "Rasa Jankute",
     description: "A family orchard reveals letters hidden beneath its oldest trees.",
+    isPublic: true,
     chapters: [
       ["The Frosted Gate", "A caretaker returns home to find the orchard gate locked from the inside."],
       ["Under the Old Pear Tree", "A tin box beneath the oldest tree contains letters addressed to people still living nearby."],
@@ -89,6 +94,7 @@ const stories: StorySeed[] = [
     book: "The Museum of Borrowed Voices",
     author: "Tomas Balciunas",
     description: "A museum archivist hears a new voice in a recording sealed for decades.",
+    isPublic: false,
     chapters: [
       ["The Sealed Recording", "An archivist catalogues a recording whose label has been deliberately removed."],
       ["A Voice Without a Name", "A voice on the tape describes an event that has not yet happened."],
@@ -100,20 +106,36 @@ const stories: StorySeed[] = [
 ];
 
 const sceneTitles = [
-  "An unexpected clue",
-  "A difficult question",
-  "The hidden connection",
-  "A choice with consequences",
-  "The next lead",
+  "Opening",
+  "Continuation",
 ];
 
 async function seed(plainTextPassword: string): Promise<void> {
+  const seedEmails = stories.map((story) => story.email);
+  const seedBookIds = stories.map((_, index) => `seed-book-${index + 1}`);
+  await prisma.$transaction(async (transaction) => {
+    const seedUsers = await transaction.user.findMany({
+      where: { email: { in: seedEmails } },
+      select: { id: true },
+    });
+    const seedUserIds = seedUsers.map((user) => user.id);
+
+    await transaction.book.deleteMany({
+      where: {
+        OR: [{ id: { in: seedBookIds } }, { userId: { in: seedUserIds } }],
+      },
+    });
+    await transaction.user.deleteMany({
+      where: { email: { in: seedEmails } },
+    });
+  });
+
+  const passwordHash = await hashPassword(plainTextPassword);
   for (const [storyIndex, story] of stories.entries()) {
     if (!story) {
       throw new Error(`Missing seed story at index ${storyIndex}.`);
     }
 
-    const passwordHash = await hashPassword(plainTextPassword);
     const userId = `seed-user-${storyIndex + 1}`;
     const bookId = `seed-book-${storyIndex + 1}`;
     const user = await prisma.user.upsert({
@@ -137,12 +159,14 @@ async function seed(plainTextPassword: string): Promise<void> {
         title: story.book,
         author: story.author,
         description: story.description,
+        isPublic: story.isPublic,
         userId: user.id,
       },
       update: {
         title: story.book,
         author: story.author,
         description: story.description,
+        isPublic: story.isPublic,
         userId: user.id,
       },
     });
@@ -167,9 +191,10 @@ async function seed(plainTextPassword: string): Promise<void> {
 
         const sceneId =
           `seed-scene-${storyIndex + 1}-${chapterIndex + 1}-${sceneIndex + 1}`;
-        const content =
-          `${sceneTitle}: ${summary} The discovery changes what ${story.author} ` +
-          `believes about "${story.book}" and gives the next scene a clear purpose.`;
+        const content = sceneIndex === 0
+          ? summary
+          : "The first answer only opened another question. The details refused to fit " +
+            "an ordinary explanation, and the next clue was already waiting.";
 
         await prisma.scene.upsert({
           where: { id: sceneId },
@@ -185,7 +210,7 @@ async function seed(plainTextPassword: string): Promise<void> {
     }
   }
 
-  console.info("Seeded 5 users, 5 books, 25 chapters, and 125 scenes.");
+  console.info("Seeded 5 users, 4 public books, 25 chapters, and 50 scenes.");
 }
 
 seed(seedPassword)

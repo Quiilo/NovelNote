@@ -10,6 +10,7 @@ after 30 days and are rotated when refreshed.
 
 | Method | Path | Purpose |
 | GET | `/health` | API health |
+| GET | `/public-stats` | Public book, chapter, scene, and character totals |
 | POST | `/auth/register` | Register an Author and return access/refresh tokens |
 | POST | `/auth/login` | Sign in and return access/refresh tokens |
 | POST | `/auth/refresh` | Rotate a refresh token and issue a new access token |
@@ -26,6 +27,9 @@ after 30 days and are rotated when refreshed.
 
 This provides list, create, read, update, and delete operations for all three
 domain resources, as well as a hierarchical route that verifies every parent.
+`GET /api/public-stats` is public and reports counts for published books,
+chapters, scenes, and the total number of characters (including whitespace) in
+published scene text.
 
 ## Roles and book visibility
 
