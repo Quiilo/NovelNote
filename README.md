@@ -9,7 +9,6 @@ NovelNote exists to make the writing process as smooth as possible for creators 
   <tr> <td> Chapter</td> <td> Book -> Chapter </td> <td> Describes one chapter of the book. </td></tr>
   <tr> <td> Scene </td> <td> Chapter -> Scene </td> <td> Smallest object in a book. A Chapter is made up of multiple scenes.</td></tr>
 </table>
-
 <h2> Technology stack</h2>
 
 <table>
