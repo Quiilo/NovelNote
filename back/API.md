@@ -1,33 +1,73 @@
 # NovelNote API
 
-The API is rooted at `/api`. Except for health checks, account registration, and
-login, requests require `Authorization: Bearer <token>`. Access tokens expire
-after one hour.
+The API is rooted at `/api`. Protected requests use
+`Authorization: Bearer <access-token>`. Access tokens are short-lived JWTs
+(15 minutes) with the user's ID in `sub` and their role in `role`. Refresh tokens
+are opaque, single-use values stored only as hashes in the database; they expire
+after 30 days and are rotated when refreshed.
 
 ## Routes
 
 | Method | Path | Purpose |
-|---|---|---|
 | GET | `/health` | API health |
-| POST | `/auth/register` | Register a user and return an access token |
-| POST | `/auth/login` | Sign in and return an access token |
+| POST | `/auth/register` | Register an Author and return access/refresh tokens |
+| POST | `/auth/login` | Sign in and return access/refresh tokens |
+| POST | `/auth/refresh` | Rotate a refresh token and issue a new access token |
+| POST | `/auth/logout` | Revoke the session associated with a refresh token |
 | GET, PATCH | `/users/me` | Read or update the authenticated user's profile |
 | GET | `/users/me/dashboard` | Profile, recent books, and book/chapter/scene counts |
-| GET, POST | `/books` | List or create the user's books |
-| GET, PATCH, DELETE | `/books/:bookId` | Read, update, or delete a book |
-| GET, POST | `/books/:bookId/chapters` | List or create a chapter in a book |
+| GET, POST | `/books` | List readable books or create a book (private by default) |
+| GET, PATCH, DELETE | `/books/:bookId` | Read, update, publish/unpublish, or delete a book |
+| GET, POST | `/books/:bookId/chapters` | List readable chapters or create a chapter |
 | GET, PATCH, DELETE | `/chapters/:chapterId` | Read, update, or delete a chapter |
-| GET, POST | `/chapters/:chapterId/scenes` | List or create a scene in a chapter |
+| GET, POST | `/chapters/:chapterId/scenes` | List readable scenes or create a scene |
 | GET, PATCH, DELETE | `/scenes/:sceneId` | Read, update, or delete a scene |
 | GET | `/books/:bookId/chapters/:chapterId/scenes/:sceneId` | Read a scene through its full book/chapter hierarchy |
 
 This provides list, create, read, update, and delete operations for all three
 domain resources, as well as a hierarchical route that verifies every parent.
 
+## Roles and book visibility
+
+There are three roles:
+
+- `ADMIN` can manage any user's books, chapters, and scenes.
+- `AUTHOR` can manage only their own content. Authors can read their private
+  books and any public books.
+- `READER` can read public books but cannot create or modify content.
+
+Anonymous visitors are treated as Readers. User registration always creates an
+Author; clients cannot choose or elevate their role. Existing users default to
+`AUTHOR` in the migration. Assign elevated or Reader roles only through trusted
+database administration.
+
+Books are private by default. An Author can publish or make their own book
+private with `PATCH /api/books/:bookId` and `{"isPublic": true}` or
+`{"isPublic": false}`. Anonymous and Reader requests can see only public books
+and their chapters/scenes; private resources return `404`.
+
+## Token lifecycle
+
+Registration and login return `accessToken` and `refreshToken`. Keep both
+private. Send the access token as a Bearer token. When it expires, send the
+refresh token in `POST /api/auth/refresh`:
+
+```json
+{ "refreshToken": "<current-refresh-token>" }
+```
+
+The response contains a new access token and a rotated refresh token; the old
+refresh token immediately stops working. `POST /api/auth/logout` accepts the
+current refresh token in the same JSON shape and revokes that session. Revocation
+also invalidates its access tokens immediately. Logging out one session does not
+revoke other sessions.
+
 ## Filtering and pagination
 
 All collection routes accept `limit` (1-100, default 50), `offset` (default 0),
-and `q` (case-insensitive substring search):
+and `q` (case-insensitive substring search). Anonymous and Reader requests are
+filtered to public books; Authors see their own books plus public books; Admins
+see all books.
 
 - Books: `q` searches title, author, and description; `author` separately filters
   the author.
@@ -54,6 +94,7 @@ parent/child resources and supported update/delete actions.
 - `204`: successfully deleted, with no response body.
 - `400`: invalid input, identifier, or pagination/filter parameters.
 - `401`: missing, invalid, or expired token, or invalid credentials.
+- `403`: authenticated user lacks the role required for the operation.
 - `404`: missing resource or resource outside the authenticated user's scope.
 - `409`: duplicate unique value or conflicting relationship.
 - `413`: request body exceeds the configured limit.
@@ -70,4 +111,5 @@ seed creates five demo accounts, five books, 25 chapters, and 125 scenes with
 descriptive sample content. Each demo account uses the configured seed password;
 the `.test` email addresses are reserved for examples, not real mailboxes.
 
-Use the seeded account `harbor-author@example.test` to log in.
+Use the seeded account `harbor-author@example.test` to log in. Seeded books are
+private by default; publish a book explicitly to make it visible to Readers.

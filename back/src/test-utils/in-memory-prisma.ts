@@ -1,4 +1,4 @@
-type ModelName = "user" | "book" | "chapter" | "scene";
+type ModelName = "user" | "authSession" | "book" | "chapter" | "scene";
 type Row = Record<string, unknown>;
 type Arguments = {
   where?: unknown;
@@ -28,6 +28,7 @@ function object(value: unknown): Row {
 export class InMemoryPrisma {
   private readonly rows: Record<ModelName, Row[]> = {
     user: [],
+    authSession: [],
     book: [],
     chapter: [],
     scene: [],
@@ -35,12 +36,22 @@ export class InMemoryPrisma {
 
   private nextId = 1;
   readonly user = this.delegate("user");
+  readonly authSession = this.delegate("authSession");
   readonly book = this.delegate("book");
   readonly chapter = this.delegate("chapter");
   readonly scene = this.delegate("scene");
 
   userIdFor(email: string): string | undefined {
     return this.rows.user.find((user) => user.email === email)?.id as string | undefined;
+  }
+
+  setUserRole(email: string, role: "ADMIN" | "AUTHOR" | "READER"): void {
+    const user = this.rows.user.find((candidate) => candidate.email === email);
+    if (!user) {
+      throw new Error(`No test user found for ${email}.`);
+    }
+
+    user.role = role;
   }
 
   private delegate(model: ModelName): Delegate {
@@ -52,9 +63,18 @@ export class InMemoryPrisma {
           ...data,
           id: `test-${this.nextId++}`,
           createdAt: now,
-          updatedAt: now,
+          ...(model === "authSession" ? {} : { updatedAt: now }),
+          ...(model === "user" && data.role === undefined
+            ? { role: "AUTHOR" }
+            : {}),
+          ...(model === "authSession" && data.revokedAt === undefined
+            ? { revokedAt: null }
+            : {}),
           ...(model === "book" && data.description === undefined
             ? { description: null }
+            : {}),
+          ...(model === "book" && data.isPublic === undefined
+            ? { isPublic: false }
             : {}),
         };
 
@@ -168,14 +188,29 @@ export class InMemoryPrisma {
 
     return Object.fromEntries(
       Object.entries(selection)
-        .filter(([, enabled]) => enabled === true)
-        .map(([key]) => [key, row[key]]),
+        .filter(([, enabled]) => enabled === true || object(enabled).select !== undefined)
+        .map(([key, enabled]) => {
+          const value = row[key];
+          return [
+            key,
+            object(enabled).select !== undefined
+              ? this.project(object(value), object(enabled).select)
+              : value,
+          ];
+        }),
     );
   }
 
   private expand(model: ModelName, row: Row, include: unknown): Row {
     const result = { ...row };
     const relations = object(include);
+
+    if (model === "authSession" && relations.user) {
+      const user = this.rows.user.find((candidate) => candidate.id === row.userId);
+      if (user) {
+        result.user = this.project(user, object(relations.user).select);
+      }
+    }
 
     if (model === "book" && relations.chapters) {
       result.chapters = this.rows.chapter
@@ -187,12 +222,33 @@ export class InMemoryPrisma {
       result.scenes = this.rows.scene.filter((scene) => scene.chapterId === row.id);
     }
 
+    if (model === "chapter" && relations.book) {
+      const book = this.rows.book.find((candidate) => candidate.id === row.bookId);
+      if (book) {
+        result.book = this.project(book, object(relations.book).select);
+      }
+    }
+
     if (model === "scene" && relations.chapter) {
       const chapter = this.rows.chapter.find(
         (candidate) => candidate.id === row.chapterId,
       );
       if (chapter) {
-        result.chapter = this.project(chapter, object(relations.chapter).select);
+        const chapterResult = { ...chapter };
+        const chapterSelection = object(relations.chapter).select;
+        const bookSelection = object(chapterSelection).book;
+        if (bookSelection) {
+          const book = this.rows.book.find(
+            (candidate) => candidate.id === chapter.bookId,
+          );
+          if (book) {
+            chapterResult.book = this.project(
+              book,
+              object(bookSelection).select,
+            );
+          }
+        }
+        result.chapter = this.project(chapterResult, chapterSelection);
       }
     }
 
@@ -213,16 +269,28 @@ export class InMemoryPrisma {
       return false;
     }
 
+    if (
+      Array.isArray(where.AND) &&
+      !where.AND.every((clause) => this.matches(model, row, object(clause)))
+    ) {
+      return false;
+    }
+
     for (const field of [
       "id",
       "email",
       "username",
+      "role",
       "userId",
+      "refreshTokenHash",
+      "expiresAt",
+      "revokedAt",
       "bookId",
       "chapterId",
       "title",
       "author",
       "description",
+      "isPublic",
       "summary",
       "content",
     ]) {
@@ -241,6 +309,10 @@ export class InMemoryPrisma {
                 : condition.contains,
             ) === false
           ) {
+            return false;
+          }
+        } else if (condition.gt instanceof Date) {
+          if (!(row[field] instanceof Date) || row[field] <= condition.gt) {
             return false;
           }
         }

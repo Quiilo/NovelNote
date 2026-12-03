@@ -12,14 +12,35 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  ADMIN
+  AUTHOR
+  READER
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
   passwordHash String
   username     String   @unique
+  role         UserRole @default(AUTHOR)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   books        Book[]
+  sessions     AuthSession[]
+}
+
+model AuthSession {
+  id               String    @id @default(cuid())
+  userId           String
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Book {
@@ -27,6 +48,7 @@ model Book {
   title       String
   author      String
   description String?
+  isPublic    Boolean   @default(false)
   userId      String?
   user        User?     @relation(fields: [userId], references: [id], onDelete: Restrict)
   createdAt   DateTime  @default(now())

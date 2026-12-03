@@ -15,7 +15,7 @@ NovelNote exists to make the writing process as smooth as possible for creators 
 <td> Layer</td> <td> Technology</td>
 <tr> <td> Frontend</td> <td> React</td></tr>
 <tr> <td> Routing</td> <td> React Router v6</td></tr>
-<tr> <td> API Client</td> <td> Postman</td></tr>
+<tr> <td> API Client</td> <td> Bruno </td></tr>
 <tr> <td> Backend </td> <td> ExpressJS</td></tr>
 <tr> <td> ORM</td> <td> Prisma ORM</td></tr>
 <tr> <td> Database </td> <td> PostgreSQL</td></tr>

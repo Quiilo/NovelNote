@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { jwtVerify } from "jose";
 import test from "node:test";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { createApp } from "./app.js";
@@ -16,13 +17,21 @@ test("health endpoint remains available", async (t) => {
   assert.deepEqual(await response.json(), { status: "ok" });
 });
 
-test("authenticated users can manage their book, chapter, and scene hierarchy", async (t) => {
+test("auth sessions, roles, publication, and resource access are enforced", async (t) => {
   const database = new InMemoryPrisma();
   const app = createApp(database as unknown as PrismaClient, testSecret);
   const { baseUrl } = await listen(app, t);
 
-  const unauthenticated = await fetch(`${baseUrl}/api/books`);
-  assert.equal(unauthenticated.status, 401);
+  const anonymousBooks = await fetch(`${baseUrl}/api/books`);
+  assert.equal(anonymousBooks.status, 200);
+  assert.deepEqual((await anonymousBooks.json()).data, []);
+  assert.equal(
+    (await request(baseUrl, "/api/books", {
+      method: "POST",
+      body: { title: "Guest book", author: "Guest" },
+    })).status,
+    401,
+  );
   assert.equal((await fetch(`${baseUrl}/api/not-a-route`)).status, 404);
   assert.equal(
     (await request(baseUrl, "/api/users/me/dashboard", {
@@ -33,21 +42,77 @@ test("authenticated users can manage their book, chapter, and scene hierarchy", 
 
   const registration = await request(baseUrl, "/api/auth/register", {
     method: "POST",
-    body: { email: "author@example.com", username: "Author", password: "correct horse battery" },
+    body: {
+      email: "author@example.com",
+      username: "Author",
+      password: "correct horse battery",
+      role: "ADMIN",
+    },
   });
   assert.equal(registration.status, 201);
   assert.equal(
     "passwordHash" in asRecord(registration.body.user),
     false,
   );
-  const token = asString(registration.body.token);
-  assert.equal(typeof token, "string");
+  assert.equal(asRecord(registration.body.user).role, "AUTHOR");
+  const registeredAccessToken = asString(registration.body.accessToken);
+  const registeredClaims = await jwtVerify(registeredAccessToken, testSecret, {
+    algorithms: ["HS256"],
+  });
+  assert.equal(
+    registeredClaims.payload.sub,
+    database.userIdFor("author@example.com"),
+  );
+  assert.equal(registeredClaims.payload.role, "AUTHOR");
+  assert.ok(
+    Number(registeredClaims.payload.exp) -
+      Number(registeredClaims.payload.iat) <=
+      15 * 60,
+  );
+  assert.equal(typeof registration.body.refreshToken, "string");
 
   const login = await request(baseUrl, "/api/auth/login", {
     method: "POST",
     body: { email: "author@example.com", password: "correct horse battery" },
   });
   assert.equal(login.status, 200);
+  const initialAccessToken = asString(login.body.accessToken);
+  const initialRefreshToken = asString(login.body.refreshToken);
+  const rotatedTokens = await request(baseUrl, "/api/auth/refresh", {
+    method: "POST",
+    body: { refreshToken: initialRefreshToken },
+  });
+  assert.equal(rotatedTokens.status, 200);
+  assert.notEqual(rotatedTokens.body.refreshToken, initialRefreshToken);
+  assert.equal(
+    (await request(baseUrl, "/api/auth/refresh", {
+      method: "POST",
+      body: { refreshToken: initialRefreshToken },
+    })).status,
+    401,
+  );
+  const firstRotationAccessToken = asString(rotatedTokens.body.accessToken);
+  const refreshToken = asString(rotatedTokens.body.refreshToken);
+  const secondRotation = await request(baseUrl, "/api/auth/refresh", {
+    method: "POST",
+    body: { refreshToken },
+  });
+  assert.equal(secondRotation.status, 200);
+  assert.equal(
+    (await request(baseUrl, "/api/auth/refresh", {
+      method: "POST",
+      body: { refreshToken },
+    })).status,
+    401,
+  );
+  const token = asString(secondRotation.body.accessToken);
+  assert.equal(
+    (await request(baseUrl, "/api/users/me", {
+      token: firstRotationAccessToken,
+    })).status,
+    200,
+  );
+  assert.equal((await request(baseUrl, "/api/users/me", { token })).status, 200);
   assert.equal(
     (
       await request(baseUrl, "/api/auth/register", {
@@ -99,6 +164,28 @@ test("authenticated users can manage their book, chapter, and scene hierarchy", 
     body: { title: "Winter Garden", author: "Writer" },
   });
   assert.equal(secondBook.status, 201);
+  assert.equal(secondBook.body.isPublic, false);
+  const privateBookId = asString(secondBook.body.id);
+  const privateChapter = await request(
+    baseUrl,
+    `/api/books/${privateBookId}/chapters`,
+    {
+      method: "POST",
+      token,
+      body: { title: "Private Chapter" },
+    },
+  );
+  const privateChapterId = asString(privateChapter.body.id);
+  const privateScene = await request(
+    baseUrl,
+    `/api/chapters/${privateChapterId}/scenes`,
+    {
+      method: "POST",
+      token,
+      body: { title: "Private Scene", content: "Private text." },
+    },
+  );
+  const privateSceneId = asString(privateScene.body.id);
 
   const filteredBooks = await request(baseUrl, "/api/books?q=First&limit=1", { token });
   assert.equal(filteredBooks.status, 200);
@@ -221,16 +308,94 @@ test("authenticated users can manage their book, chapter, and scene hierarchy", 
       password: "another secure password",
     },
   });
-  const otherToken = asString(otherRegistration.body.token);
+  const otherToken = asString(otherRegistration.body.accessToken);
   assert.equal(
     (await request(baseUrl, `/api/books/${bookId}`, { token: otherToken })).status,
+    404,
+  );
+
+  const madePublic = await request(baseUrl, `/api/books/${bookId}`, {
+    method: "PATCH",
+    token,
+    body: { isPublic: true },
+  });
+  assert.equal(madePublic.status, 200);
+  assert.equal(madePublic.body.isPublic, true);
+  const publicListing = await request(baseUrl, "/api/books");
+  assert.equal(publicListing.status, 200);
+  assert.equal(
+    asRecord((publicListing.body.data as unknown[])[0]).id,
+    bookId,
+  );
+  assert.equal(asRecord(publicListing.body._links).create, undefined);
+  assert.equal(
+    asRecord(
+      asRecord((publicListing.body.data as unknown[])[0])._links,
+    ).update,
+    undefined,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${bookId}`)).status,
+    200,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${privateBookId}`)).status,
+    404,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${privateBookId}/chapters`)).status,
+    404,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/chapters/${privateChapterId}`)).status,
+    404,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/chapters/${privateChapterId}/scenes`)).status,
+    404,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/scenes/${privateSceneId}`)).status,
+    404,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${bookId}/chapters`)).status,
+    200,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/chapters/${chapterId}`)).status,
+    200,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/scenes/${sceneId}`)).status,
+    200,
+  );
+  assert.equal(
+    (await request(
+      baseUrl,
+      `/api/books/${bookId}/chapters/${chapterId}/scenes/${sceneId}`,
+    )).status,
+    200,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${bookId}`, {
+      token: otherToken,
+    })).status,
+    200,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${bookId}`, {
+      method: "PATCH",
+      token: otherToken,
+      body: { title: "Not allowed" },
+    })).status,
     404,
   );
 
   const dashboard = await request(baseUrl, "/api/users/me/dashboard", { token });
   assert.equal(dashboard.status, 200);
   assert.equal(asRecord(dashboard.body.profile).id, asRecord(registration.body.user).id);
-  assert.deepEqual(dashboard.body.summary, { books: 2, chapters: 1, scenes: 1 });
+  assert.deepEqual(dashboard.body.summary, { books: 2, chapters: 2, scenes: 2 });
   assert.equal((dashboard.body.recentBooks as unknown[]).length, 2);
 
   assert.equal(
@@ -272,11 +437,11 @@ test("authenticated users can manage their book, chapter, and scene hierarchy", 
   );
   assert.equal(
     (await request(baseUrl, `/api/chapters/${chapterId}`, { token: otherToken })).status,
-    404,
+    200,
   );
   assert.equal(
     (await request(baseUrl, `/api/scenes/${sceneId}`, { token: otherToken })).status,
-    404,
+    200,
   );
   assert.equal(
     (await request(baseUrl, `/api/books/${bookId}/chapters`, {
@@ -322,8 +487,9 @@ test("authenticated users can manage their book, chapter, and scene hierarchy", 
     token: otherToken,
     body: { title: "Private Book", author: "Other" },
   });
+  const otherBookId = asString(otherBook.body.id);
   assert.equal(
-    (await request(baseUrl, `/api/books/${asString(otherBook.body.id)}`, { token })).status,
+    (await request(baseUrl, `/api/books/${otherBookId}`, { token })).status,
     404,
   );
 
@@ -369,6 +535,125 @@ test("authenticated users can manage their book, chapter, and scene hierarchy", 
     (await request(baseUrl, `/api/scenes/${cascadeSceneId}`, { token })).status,
     404,
   );
+
+  const publishedByOtherAuthor = await request(
+    baseUrl,
+    `/api/books/${otherBookId}`,
+    {
+      method: "PATCH",
+      token: otherToken,
+      body: { isPublic: true },
+    },
+  );
+  assert.equal(publishedByOtherAuthor.status, 200);
+
+  database.setUserRole("other@example.com", "ADMIN");
+  const adminLogin = await request(baseUrl, "/api/auth/login", {
+    method: "POST",
+    body: { email: "other@example.com", password: "another secure password" },
+  });
+  const adminToken = asString(adminLogin.body.accessToken);
+  assert.equal(
+    (await request(baseUrl, `/api/books/${privateBookId}`, {
+      token: adminToken,
+    })).status,
+    200,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/chapters/${privateChapterId}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { title: "Admin revised the chapter" },
+    })).status,
+    200,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/scenes/${privateSceneId}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { content: "Admin revised the scene." },
+    })).status,
+    200,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${otherBookId}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { title: "Admin updated this book" },
+    })).status,
+    200,
+  );
+
+  database.setUserRole("other@example.com", "READER");
+  const readerLogin = await request(baseUrl, "/api/auth/login", {
+    method: "POST",
+    body: { email: "other@example.com", password: "another secure password" },
+  });
+  const readerToken = asString(readerLogin.body.accessToken);
+  const readerRefreshToken = asString(readerLogin.body.refreshToken);
+  assert.equal(
+    (await request(baseUrl, "/api/users/me", { token: adminToken })).status,
+    401,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${otherBookId}`, {
+      token: readerToken,
+    })).status,
+    200,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${privateBookId}`, {
+      token: readerToken,
+    })).status,
+    404,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/chapters/${privateChapterId}`, {
+      token: readerToken,
+    })).status,
+    404,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/scenes/${privateSceneId}`, {
+      token: readerToken,
+    })).status,
+    404,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${otherBookId}`, {
+      method: "PATCH",
+      token: readerToken,
+      body: { title: "Reader cannot edit" },
+    })).status,
+    403,
+  );
+  assert.equal(
+    (await request(baseUrl, "/api/books", {
+      method: "POST",
+      token: readerToken,
+      body: { title: "Reader book", author: "Reader" },
+    })).status,
+    403,
+  );
+
+  assert.equal(
+    (await request(baseUrl, "/api/auth/logout", {
+      method: "POST",
+      body: { refreshToken: readerRefreshToken },
+    })).status,
+    204,
+  );
+  assert.equal(
+    (await request(baseUrl, "/api/books", { token: readerToken })).status,
+    401,
+  );
+  assert.equal(
+    (await request(baseUrl, "/api/auth/refresh", {
+      method: "POST",
+      body: { refreshToken: readerRefreshToken },
+    })).status,
+    401,
+  );
 });
 
 async function listen(
@@ -392,7 +677,7 @@ async function request(
   options: {
     method?: string;
     token?: string;
-    body?: Record<string, string>;
+    body?: Record<string, unknown>;
   } = {},
 ): Promise<{
   status: number;
