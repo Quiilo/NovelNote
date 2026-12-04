@@ -136,7 +136,7 @@ export function ReadingView({ book, chapter, chapterNumber, onBack, onPrevious, 
   )
 }
 
-export function BookWorkspace({ book, chapter, canWrite, coverColor, busy, backLabel, onBack, onChooseChapter, onCreateChapter, onEditBook, onDeleteBook, onEditChapter, onDeleteChapter, onCreateScene, onEditScene, onDeleteScene }) {
+export function BookWorkspace({ book, chapter, canWrite, coverColor, busy, backLabel, onBack, onReadBook, onChooseChapter, onCreateChapter, onEditBook, onDeleteBook, onEditChapter, onDeleteChapter, onCreateScene, onEditScene, onDeleteScene }) {
   return (
     <div className="workspace-content">
       <button className="back-link" type="button" onClick={onBack}><Icon name="back" size={17} /> {backLabel}</button>
@@ -156,6 +156,7 @@ export function BookWorkspace({ book, chapter, canWrite, coverColor, busy, backL
           <p className="book-byline">by {book.author}</p>
           <p className="book-description">{book.description || 'Every story starts with a single idea. Add a description to remember what this one is about.'}</p>
           <div className="detail-actions">
+            {book.chapters?.length > 0 && <button className="button button-outline" type="button" onClick={onReadBook}><Icon name="eye" size={16} /> Read book</button>}
             {canWrite && <button className="button button-outline" type="button" onClick={onEditBook}><Icon name="edit" size={16} /> Edit book</button>}
             {canWrite && <button className="icon-button danger-icon" type="button" onClick={onDeleteBook} aria-label="Delete book" title="Delete book"><Icon name="trash" size={17} /></button>}
             <span className="detail-count"><Icon name="chapter" size={16} /> {book.chapters?.length || 0} chapters</span>

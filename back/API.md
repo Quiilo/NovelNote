@@ -17,6 +17,8 @@ after 30 days and are rotated when refreshed.
 | POST | `/auth/logout` | Revoke the session associated with a refresh token |
 | GET, PATCH | `/users/me` | Read or update the authenticated user's profile |
 | GET | `/users/me/dashboard` | Profile, recent books, and book/chapter/scene counts |
+| GET, POST | `/admin/users` | Administrators list accounts or create another administrator |
+| DELETE | `/admin/users/:userId` | Administrators delete an account and all of its books |
 | GET, POST | `/books` | List readable books or create a book (private by default) |
 | GET, PATCH, DELETE | `/books/:bookId` | Read, update, publish/unpublish, or delete a book |
 | GET, POST | `/books/:bookId/chapters` | List readable chapters or create a chapter |
@@ -47,10 +49,12 @@ There are three roles:
   books and any public books.
 - `READER` can read public books but cannot create or modify content.
 
-Anonymous visitors are treated as Readers. User registration always creates an
-Author; clients cannot choose or elevate their role. Existing users default to
-`AUTHOR` in the migration. Assign elevated or Reader roles only through trusted
-database administration.
+Anonymous visitors are treated as Readers. Public registration always creates
+an Author; clients cannot choose or elevate their role. Administrators can list
+and remove accounts and create additional administrator accounts through the
+admin-only routes. An administrator cannot delete their own account or the last
+administrator. Deleting a user also removes their books, chapters, scenes, and
+sessions. Existing users default to `AUTHOR` in the migration.
 
 Books are private by default. An Author can publish or make their own book
 private with `PATCH /api/books/:bookId` and `{"isPublic": true}` or
@@ -83,6 +87,8 @@ All collection routes accept `limit` (1-100, default 50), `offset` (default 0),
 and `q` (case-insensitive substring search). Anonymous and Reader requests are
 filtered to public books; Authors see their own books plus public books; Admins
 see all books.
+Authenticated callers can add `owner=me` to restrict the list to books they own.
+Book list items also include `_count.chapters`.
 
 - Books: `q` searches title, author, and description; `author` separately filters
   the author.
@@ -93,6 +99,7 @@ Examples:
 
 ```text
 GET /api/books?q=harbor&author=Mara&limit=10&offset=0
+GET /api/books?owner=me
 GET /api/books/book-id/chapters?q=arrival
 GET /api/chapters/chapter-id/scenes?q=signal
 ```
@@ -104,10 +111,10 @@ parent/child resources and supported update/delete actions.
 
 ## Bruno request collection
 
-The `NovelNote` Bruno collection contains a request for each of the 25 API
-endpoints, grouped into Auth, Books, Chapters, Health, Scenes, Statistics, and
-Users. Select the `testing` environment and set `seedPassword` to the same value
-as `SEED_USER_PASSWORD` in `back\.env`.
+The `NovelNote` Bruno collection contains requests for all 28 API operations,
+grouped into Auth, Admin, Books, Chapters, Health, Scenes, Statistics, and Users.
+Select the `testing` environment and set `seedPassword` to the same value as
+`SEED_USER_PASSWORD` in `back\.env`.
 
 Sign in with `harbor-author@example.test` to populate the access and refresh
 token variables. Create a book, then a chapter, then a scene; successful create
@@ -120,11 +127,12 @@ the scene, then its chapter, then its book. Run Logout last because it revokes
 the refresh token currently stored in the environment.
 
 For a fast walkthrough, select the `testing` environment and run the
-`15-second-tour` folder. Its 25 requests are ordered so each operation has the
-IDs and authentication it needs; it creates and removes a temporary book,
-chapter, and scene. Register intentionally uses the existing seeded email, so
-it demonstrates the duplicate-account response without creating another user.
-Keep the API and database running; total time depends on local response speed.
+`Quick-runthrough` folder. Its 29 requests cover all 28 operations and are
+ordered so each operation has the IDs and authentication it needs; it creates
+and removes a temporary book, chapter, scene, and administrator. Register
+intentionally uses the existing seeded email, so it demonstrates the
+duplicate-account response without creating another user. Keep the API and
+database running; total time depends on local response speed.
 
 ## Status codes
 
@@ -146,10 +154,12 @@ Unexpected internal failures still use `500`;
 
 After applying migrations, put a private `SEED_USER_PASSWORD` of at least 12
 characters in `back\.env`, then run `npm run db:seed` from `back`. The seed
-replaces the five demo accounts and their works, then creates five demo accounts,
-five books, 25 chapters, and 50 scenes. Four books are public and one is private.
-Each demo account uses the configured seed password; the `.test` email
-addresses are reserved for examples, not real mailboxes.
+replaces the five demo author accounts and their works, then creates those five
+accounts and one administrator, five books, 25 chapters, and 50 scenes. Four
+books are public and one is private. Each seeded account uses the configured
+seed password; the `.test` email addresses are reserved for examples, not real
+mailboxes. Sign in as `admin@example.test` with `SEED_USER_PASSWORD` to test
+administrator tools.
 
 Use the seeded account `harbor-author@example.test` to log in. The public books
 are available to anonymous visitors and Readers; the private seed book is visible

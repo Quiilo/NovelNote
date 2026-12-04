@@ -26,6 +26,7 @@ test("OpenAPI specification and Swagger UI are served", async (t) => {
   const document = await specification.json();
   assert.equal(document.openapi, "3.1.0");
   assert.ok(document.paths["/auth/login"]);
+  assert.ok(document.paths["/admin/users"]);
 
   const documentation = await fetch(`${baseUrl}/api/docs/`);
   assert.equal(documentation.status, 200);
@@ -572,6 +573,30 @@ test("auth sessions, roles, publication, and resource access are enforced", asyn
     },
   );
   assert.equal(publishedByOtherAuthor.status, 200);
+  const otherChapter = await request(
+    baseUrl,
+    `/api/books/${otherBookId}/chapters`,
+    {
+      method: "POST",
+      token: otherToken,
+      body: { title: "Public Chapter" },
+    },
+  );
+  assert.equal(otherChapter.status, 201);
+
+  const ownedBooks = await request(baseUrl, "/api/books?owner=me", { token });
+  assert.equal(ownedBooks.status, 200);
+  assert.equal(asRecord(ownedBooks.body.pagination).total, 1);
+  assert.ok(Array.isArray(ownedBooks.body.data));
+  assert.equal(asString(asRecord(ownedBooks.body.data[0]).id), privateBookId);
+  const allReadableBooks = await request(baseUrl, "/api/books", { token });
+  assert.ok(Array.isArray(allReadableBooks.body.data));
+  const otherPublicBook = allReadableBooks.body.data
+    .map(asRecord)
+    .find((book) => book.id === otherBookId);
+  assert.ok(otherPublicBook);
+  assert.deepEqual(otherPublicBook._count, { chapters: 1 });
+  assert.equal((await request(baseUrl, "/api/books?owner=me")).status, 401);
 
   database.setUserRole("other@example.com", "ADMIN");
   const adminLogin = await request(baseUrl, "/api/auth/login", {
@@ -608,6 +633,103 @@ test("auth sessions, roles, publication, and resource access are enforced", asyn
       body: { title: "Admin updated this book" },
     })).status,
     200,
+  );
+  const adminDeletedBook = await request(baseUrl, "/api/books", {
+    method: "POST",
+    token: token,
+    body: { title: "Book for admin deletion", author: "Writer" },
+  });
+  const adminDeletedBookId = asString(adminDeletedBook.body.id);
+  assert.equal(
+    (await request(baseUrl, `/api/books/${adminDeletedBookId}`, {
+      method: "DELETE",
+      token: adminToken,
+    })).status,
+    204,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${adminDeletedBookId}`, {
+      token: adminToken,
+    })).status,
+    404,
+  );
+
+  assert.equal((await request(baseUrl, "/api/admin/users")).status, 401);
+  assert.equal(
+    (await request(baseUrl, "/api/admin/users", { token })).status,
+    403,
+  );
+  const administrators = await request(baseUrl, "/api/admin/users", {
+    token: adminToken,
+  });
+  assert.equal(administrators.status, 200);
+  const administratorData = asRecord(administrators.body);
+  assert.ok(Array.isArray(administratorData.data));
+  assert.equal(
+    administratorData.data.filter((user) => asRecord(user).role === "ADMIN").length,
+    1,
+  );
+
+  const newAdministrator = await request(baseUrl, "/api/admin/users", {
+    method: "POST",
+    token: adminToken,
+    body: {
+      email: "second-admin@example.com",
+      username: "second_admin",
+      password: "another administrator password",
+    },
+  });
+  assert.equal(newAdministrator.status, 201);
+  assert.equal(newAdministrator.body.role, "ADMIN");
+  assert.equal("passwordHash" in newAdministrator.body, false);
+  const secondAdminLogin = await request(baseUrl, "/api/auth/login", {
+    method: "POST",
+    body: {
+      email: "second-admin@example.com",
+      password: "another administrator password",
+    },
+  });
+  assert.equal(secondAdminLogin.status, 200);
+  assert.equal(asRecord(secondAdminLogin.body.user).role, "ADMIN");
+
+  const temporaryUser = await request(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: {
+      email: "temporary-user@example.com",
+      username: "temporary",
+      password: "temporary account password",
+    },
+  });
+  const temporaryToken = asString(temporaryUser.body.accessToken);
+  const temporaryBook = await request(baseUrl, "/api/books", {
+    method: "POST",
+    token: temporaryToken,
+    body: { title: "Temporary book", author: "Temporary user" },
+  });
+  const temporaryBookId = asString(temporaryBook.body.id);
+  assert.equal(
+    (await request(baseUrl, `/api/admin/users/${database.userIdFor("temporary-user@example.com")}`, {
+      method: "DELETE",
+      token: adminToken,
+    })).status,
+    204,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/books/${temporaryBookId}`, {
+      token: adminToken,
+    })).status,
+    404,
+  );
+  assert.equal(
+    (await request(baseUrl, "/api/users/me", { token: temporaryToken })).status,
+    401,
+  );
+  assert.equal(
+    (await request(baseUrl, `/api/admin/users/${database.userIdFor("other@example.com")}`, {
+      method: "DELETE",
+      token: adminToken,
+    })).status,
+    409,
   );
 
   database.setUserRole("other@example.com", "READER");

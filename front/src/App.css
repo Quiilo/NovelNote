@@ -275,6 +275,28 @@
   margin-top: 5px;
 }
 
+.auth-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 5px;
+}
+
+.auth-form-actions > .button-primary {
+  flex: 1;
+  min-height: 48px;
+}
+
+.guest-continue {
+  min-height: 48px;
+  white-space: nowrap;
+}
+
+.guest-signin {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
 .button-compact {
   min-height: 36px;
   padding: 0 12px;
@@ -2366,6 +2388,16 @@
     padding: 25px 21px;
   }
 
+  .auth-form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .auth-form-actions > .button-primary,
+  .auth-form-actions > .guest-continue {
+    width: 100%;
+  }
+
   .auth-card-heading {
     margin-bottom: 18px;
   }
@@ -3779,5 +3811,156 @@
     flex: 1;
     justify-content: center;
     padding-inline: 10px;
+  }
+}
+
+.admin-create-panel,
+.admin-users-panel {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.admin-create-form {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.admin-create-form > .button {
+  min-height: 42px;
+  padding-inline: 16px;
+  white-space: nowrap;
+}
+
+.admin-help {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.admin-users-panel .section-heading {
+  margin-bottom: 16px;
+}
+
+.admin-user-count,
+.admin-user-date {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.admin-user-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-user-row {
+  min-height: 68px;
+  padding: 12px 0;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 100px minmax(130px, auto) auto;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-user-identity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-user-identity strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.admin-user-identity span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+}
+
+.admin-role-badge {
+  width: fit-content;
+  padding: 5px 8px;
+  border-radius: 99px;
+  color: var(--forest);
+  background: var(--sage-pale);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.role-admin {
+  color: #80613d;
+  background: #f3ead9;
+}
+
+.role-reader {
+  color: #6f657f;
+  background: #eeeaf4;
+}
+
+.admin-delete-user {
+  min-height: 34px;
+  padding-inline: 10px;
+  color: #9c3d31;
+  border-color: #e7c9c2;
+  font-size: 10px;
+}
+
+.admin-delete-user:hover:not(:disabled) {
+  color: #842f26;
+  border-color: #d7a99e;
+  background: #fff7f4;
+}
+
+.admin-delete-user:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.admin-notice {
+  margin-bottom: 12px;
+  color: var(--forest);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .admin-create-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 580px) {
+  .admin-create-panel,
+  .admin-users-panel {
+    padding: 16px;
+  }
+
+  .admin-create-form {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-user-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .admin-user-date {
+    grid-column: 1;
+  }
+
+  .admin-delete-user {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 }

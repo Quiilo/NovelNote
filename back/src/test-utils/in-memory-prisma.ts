@@ -60,6 +60,12 @@ export class InMemoryPrisma {
     ] as unknown as T;
   }
 
+  async $transaction<T>(
+    callback: (transaction: InMemoryPrisma) => Promise<T>,
+  ): Promise<T> {
+    return callback(this);
+  }
+
   userIdFor(email: string): string | undefined {
     return this.rows.user.find((user) => user.email === email)?.id as string | undefined;
   }
@@ -192,6 +198,10 @@ export class InMemoryPrisma {
           for (const chapter of removed) {
             await this.scene.deleteMany({ where: { chapterId: chapter.id } });
           }
+        } else if (model === "user") {
+          for (const user of removed) {
+            await this.authSession.deleteMany({ where: { userId: user.id } });
+          }
         }
 
         return { count: removed.length };
@@ -235,6 +245,12 @@ export class InMemoryPrisma {
       result.chapters = this.rows.chapter
         .filter((chapter) => chapter.bookId === row.id)
         .map((chapter) => this.expand("chapter", chapter, object(relations.chapters).include));
+    }
+
+    if (model === "book" && relations._count) {
+      result._count = {
+        chapters: this.rows.chapter.filter((chapter) => chapter.bookId === row.id).length,
+      };
     }
 
     if (model === "chapter" && relations.scenes) {

@@ -16,6 +16,7 @@
     { "name": "Statistics" },
     { "name": "Authentication" },
     { "name": "Users" },
+    { "name": "Admin" },
     { "name": "Books" },
     { "name": "Chapters" },
     { "name": "Scenes" }
@@ -234,18 +235,97 @@
         }
       }
     },
+    "/admin/users": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "List users",
+        "description": "Administrator-only. User records never include password hashes.",
+        "operationId": "adminListUsers",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "User directory.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminUserCollection" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Create an administrator account",
+        "description": "Administrator-only. Public registration cannot assign elevated roles.",
+        "operationId": "adminCreateUser",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateAdministratorRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Administrator account created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminUser" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/admin/users/{userId}": {
+      "delete": {
+        "tags": ["Admin"],
+        "summary": "Delete a user and their books",
+        "description": "Administrator-only. Cannot delete the signed-in administrator or the last administrator. Owned books and their chapters and scenes are also deleted.",
+        "operationId": "adminDeleteUser",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 }
+          }
+        ],
+        "responses": {
+          "204": { "description": "User and owned books deleted." },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
     "/books": {
       "get": {
         "tags": ["Books"],
         "summary": "List books readable by the current user",
-        "description": "Anonymous and Reader callers see public books. Authors see their own books plus public books. Administrators can see all books.",
+        "description": "Anonymous and Reader callers see public books. Authors see their own books plus public books. Administrators can see all books. Authenticated callers may set owner=me to restrict results to their own books.",
         "operationId": "listBooks",
         "security": [{ "BearerAuth": [] }, {}],
         "parameters": [
           { "$ref": "#/components/parameters/Limit" },
           { "$ref": "#/components/parameters/Offset" },
           { "$ref": "#/components/parameters/SearchQuery" },
-          { "$ref": "#/components/parameters/AuthorQuery" }
+          { "$ref": "#/components/parameters/AuthorQuery" },
+          { "$ref": "#/components/parameters/OwnerQuery" }
         ],
         "responses": {
           "200": {
@@ -676,6 +756,13 @@
         "in": "query",
         "required": false,
         "schema": { "type": "string", "minLength": 1, "maxLength": 120 }
+      },
+      "OwnerQuery": {
+        "name": "owner",
+        "in": "query",
+        "required": false,
+        "description": "Restrict results to the authenticated user's own books.",
+        "schema": { "type": "string", "enum": ["me"] }
       }
     },
     "schemas": {
@@ -735,7 +822,48 @@
           "role": { "type": "string", "enum": ["ADMIN", "AUTHOR", "READER"] },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" },
+          "_count": {
+            "type": "object",
+            "properties": {
+              "chapters": { "type": "integer", "minimum": 0 }
+            }
+          },
           "_links": { "$ref": "#/components/schemas/Links" }
+        }
+      },
+      "AdminUser": {
+        "type": "object",
+        "required": ["id", "email", "username", "role", "createdAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "username": { "type": "string" },
+          "role": { "type": "string", "enum": ["ADMIN", "AUTHOR", "READER"] },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "AdminUserCollection": {
+        "type": "object",
+        "required": ["data"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AdminUser" }
+          }
+        }
+      },
+      "CreateAdministratorRequest": {
+        "type": "object",
+        "required": ["email", "username", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          "password": { "type": "string", "minLength": 12, "maxLength": 128 }
         }
       },
       "Book": {

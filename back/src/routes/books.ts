@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { PrismaClient } from "../../generated/prisma/client.js";
+import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 import { ApiError, getUserId, getUserRole } from "../lib/api-error.js";
 import {
   bookManageWhere,
@@ -100,10 +100,16 @@ export function createBooksRouter(
         typeof response.locals.userId === "string"
           ? response.locals.userId
           : undefined;
-      const { limit, offset, q, author } = parseBookQuery(request.query);
-      const where = {
+      const { limit, offset, q, author, owner } = parseBookQuery(request.query);
+      if (owner === "me" && !userId) {
+        throw new ApiError(401, "Authentication required.");
+      }
+      const ownerFilter =
+        owner === "me" && userId ? { userId } : undefined;
+      const where: Prisma.BookWhereInput = {
         AND: [
           bookReadWhere(userRole, userId),
+          ...(ownerFilter ? [ownerFilter] : []),
           ...(author
             ? [{ author: { contains: author, mode: "insensitive" as const } }]
             : []),
@@ -131,6 +137,7 @@ export function createBooksRouter(
           orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
           take: limit,
           skip: offset,
+          include: { _count: { select: { chapters: true } } },
         }),
         prisma.book.count({ where }),
       ]);

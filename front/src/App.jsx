@@ -4,6 +4,7 @@ import EditorModal from './components/EditorModal'
 import Icon from './components/Icon'
 import Toast from './components/Toast'
 import AuthPage from './features/auth/AuthPage'
+import AdminUsersView from './features/admin/AdminUsersView'
 import { BookWorkspace, LibraryView, PublicBookDetail, ReadingView } from './features/books/BookViews'
 import { OverviewView, ProfileView } from './features/dashboard/DashboardViews'
 import { apiRequest, clearTokens, getStoredRefreshToken, renewSession, saveTokens } from './lib/api'
@@ -11,6 +12,7 @@ import { DEFAULT_COVER_COLOR, initials, loadCoverColors, saveCoverColor } from '
 
 function App() {
   const [user, setUser] = useState(null)
+  const [isGuest, setIsGuest] = useState(false)
   const [dashboard, setDashboard] = useState(null)
   const [booksPage, setBooksPage] = useState({ data: [], pagination: { limit: 9, offset: 0, total: 0 } })
   const [publicBooksPage, setPublicBooksPage] = useState({ data: [], pagination: { limit: 9, offset: 0, total: 0 } })
@@ -36,6 +38,7 @@ function App() {
   const accountMenuRef = useRef(null)
 
   const canWrite = Boolean(user && user.role !== 'READER')
+  const isAdmin = user?.role === 'ADMIN'
   const activeChapter =
     bookDetail?.chapters?.find((chapter) => chapter.id === selectedChapterId) ||
     bookDetail?.chapters?.[0] ||
@@ -57,9 +60,10 @@ function App() {
     return books
   }, [publicBooksPage.data, sortMode])
 
-  async function loadBooks(queryText = search, offset = 0) {
+  async function loadBooks(queryText = search, offset = 0, ownerOnly = Boolean(user && user.role !== 'ADMIN')) {
     const params = new URLSearchParams({ limit: '9', offset: String(offset) })
     if (queryText.trim()) params.set('q', queryText.trim())
+    if (ownerOnly) params.set('owner', 'me')
     const response = await apiRequest(`/books?${params.toString()}`)
     setBooksPage(response)
     return response
@@ -90,7 +94,7 @@ function App() {
     setBookReturnView(view === 'book' ? bookReturnView : view)
     setBusy(true)
     try {
-      const response = await apiRequest(`/books/${encodeURIComponent(bookId)}`)
+      const response = await apiRequest(`/books/${encodeURIComponent(bookId)}`, { authenticated: !isGuest })
       setBookDetail(response)
       setSelectedChapterId(response.chapters?.[0]?.id || null)
       setView('book')
@@ -132,25 +136,38 @@ function App() {
     }
   }
 
+  function continueAsGuest() {
+    setIsGuest(true)
+    setView('public')
+    setBookDetail(null)
+    setMobileMenuOpen(false)
+    void showPublicLibrary()
+  }
+
   useEffect(() => {
     let active = true
 
     async function initialize() {
       try {
         const hasRefreshToken = Boolean(getStoredRefreshToken())
+        let ownerOnly = false
         if (hasRefreshToken) {
           const renewed = await renewSession()
           if (renewed && active) {
             const profile = await apiRequest('/users/me')
             setUser(profile)
+            ownerOnly = profile.role !== 'ADMIN'
             const overview = await apiRequest('/users/me/dashboard')
             setDashboard(overview)
             setUser(overview.profile)
+            ownerOnly = overview.profile.role !== 'ADMIN'
           }
         }
         if (active) {
+          const bookParams = new URLSearchParams({ limit: '9', offset: '0' })
+          if (ownerOnly) bookParams.set('owner', 'me')
           const [library, stats] = await Promise.all([
-            apiRequest('/books?limit=9&offset=0'),
+            apiRequest(`/books?${bookParams.toString()}`),
             apiRequest('/public-stats', { authenticated: false }),
           ])
           setBooksPage(library)
@@ -219,7 +236,7 @@ function App() {
       const overview = await apiRequest('/users/me/dashboard')
       setDashboard(overview)
       setUser(overview.profile)
-      await loadBooks('', 0)
+      await loadBooks('', 0, response.user.role !== 'ADMIN')
       setView('overview')
       setPasswordVisible(false)
       setToast({ kind: 'success', text: authMode === 'register' ? 'Your writing space is ready.' : 'Welcome back.' })
@@ -247,11 +264,12 @@ function App() {
     } finally {
       clearTokens()
       setUser(null)
+      setIsGuest(false)
       setDashboard(null)
       setBookDetail(null)
       setView('overview')
       try {
-        await loadBooks('', 0)
+        await loadBooks('', 0, false)
       } catch {
         setBooksPage({ data: [], pagination: { limit: 9, offset: 0, total: 0 } })
       }
@@ -372,6 +390,8 @@ function App() {
       ? 'Public library'
       : view === 'profile'
         ? 'Your profile'
+        : view === 'admin'
+          ? 'Admin users'
         : view === 'book'
           ? 'Book workspace'
           : view === 'reading'
@@ -395,7 +415,7 @@ function App() {
     )
   }
 
-  if (!user) {
+  if (!user && !isGuest) {
     return (
       <AuthPage
         authMode={authMode}
@@ -406,6 +426,7 @@ function App() {
         formError={formError}
         setFormError={setFormError}
         onSubmit={handleAuthSubmit}
+        onContinueAsGuest={continueAsGuest}
         toast={toast}
         onCloseToast={() => setToast(null)}
       />
@@ -415,7 +436,7 @@ function App() {
   return (
     <div className="app-shell">
       <header className="site-header">
-        <a className="brand" href="/" onClick={(event) => { event.preventDefault(); changeView('overview') }}>
+        <a className="brand" href="/" onClick={(event) => { event.preventDefault(); isGuest ? void showPublicLibrary() : changeView('overview') }}>
           <span className="brand-mark"><Icon name="book" size={21} /></span>
           <span>novelnote<span className="brand-period">.</span></span>
         </a>
@@ -429,18 +450,25 @@ function App() {
           <Icon name={mobileMenuOpen ? 'close' : 'menu'} size={22} />
         </button>
         <nav className={`main-nav ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Main navigation">
-          <button type="button" className={`nav-link ${view === 'overview' ? 'is-active' : ''}`} onClick={() => changeView('overview')}>
+          {!isGuest && <button type="button" className={`nav-link ${view === 'overview' ? 'is-active' : ''}`} onClick={() => changeView('overview')}>
             <Icon name="grid" size={17} /> Overview
-          </button>
+          </button>}
           <button type="button" className={`nav-link ${view === 'public' || ((view === 'book' || view === 'reading') && bookReturnView === 'public') ? 'is-active' : ''}`} onClick={() => void showPublicLibrary()}>
             <Icon name="eye" size={18} /> Explore
           </button>
-          <button type="button" className={`nav-link ${view === 'library' || (view === 'book' && bookReturnView === 'library') ? 'is-active' : ''}`} onClick={() => changeView('library')}>
+          {!isGuest && <button type="button" className={`nav-link ${view === 'library' || (view === 'book' && bookReturnView === 'library') ? 'is-active' : ''}`} onClick={() => changeView('library')}>
             <Icon name="books" size={18} /> My library
-          </button>
-          <span className="nav-caption">YOUR WRITING SPACE</span>
+          </button>}
+          {isAdmin && <button type="button" className={`nav-link ${view === 'admin' ? 'is-active' : ''}`} onClick={() => changeView('admin')}>
+            <Icon name="user" size={17} /> Admin
+          </button>}
+          <span className="nav-caption">{isGuest ? 'BROWSING AS A GUEST' : 'YOUR WRITING SPACE'}</span>
         </nav>
-        <div className="header-account" ref={accountMenuRef}>
+        {isGuest ? (
+          <button className="button button-outline guest-signin" type="button" onClick={() => { setIsGuest(false); setAuthMode('login'); setView('overview') }}>
+            Sign in
+          </button>
+        ) : <div className="header-account" ref={accountMenuRef}>
           <button
             className="account-trigger"
             type="button"
@@ -471,7 +499,7 @@ function App() {
               </button>
             </div>
           )}
-        </div>
+        </div>}
       </header>
 
       <main className="main-content">
@@ -480,7 +508,7 @@ function App() {
             <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-slash">/</span><strong>{pageTitle}</strong></div>
             <h1>{(view === 'book' || view === 'reading') && bookDetail ? bookDetail.title : pageTitle}</h1>
           </div>
-          {canWrite && view !== 'book' && view !== 'reading' && view !== 'public' && (
+          {canWrite && view !== 'overview' && view !== 'profile' && view !== 'admin' && view !== 'book' && view !== 'reading' && view !== 'public' && (
             <button className="button button-primary" type="button" onClick={() => startCreate('book')}>
               <Icon name="plus" size={18} /> New book
             </button>
@@ -504,6 +532,9 @@ function App() {
               coverColor={coverColors[bookDetail.id] || DEFAULT_COVER_COLOR}
               busy={busy}
               onBack={() => changeView(bookReturnView)}
+              onReadBook={() => {
+                if (bookDetail.chapters?.[0]) startReading(bookDetail.chapters[0].id)
+              }}
               onChooseChapter={setSelectedChapterId}
               onCreateChapter={() => startCreate('chapter', bookDetail.id)}
               onEditBook={() => startEdit('book', bookDetail)}
@@ -558,6 +589,8 @@ function App() {
           />
         ) : view === 'profile' ? (
           <ProfileView user={user} dashboard={dashboard} />
+        ) : view === 'admin' && isAdmin ? (
+          <AdminUsersView currentUserId={user.id} />
         ) : (
           <OverviewView
             user={user}

@@ -220,8 +220,14 @@ const sceneTitles = [
   "Continuation",
 ];
 
+const administratorSeed = {
+  id: "seed-admin-1",
+  email: "admin@example.test",
+  username: "novelnote-admin",
+};
+
 async function seed(plainTextPassword: string): Promise<void> {
-  const seedEmails = stories.map((story) => story.email);
+  const seedEmails = [...stories.map((story) => story.email), administratorSeed.email];
   const seedBookIds = stories.map((_, index) => `seed-book-${index + 1}`);
   await prisma.$transaction(async (transaction) => {
     const seedUsers = await transaction.user.findMany({
@@ -325,7 +331,21 @@ async function seed(plainTextPassword: string): Promise<void> {
     }
   }
 
-  console.info("Seeded 5 users, 4 public books, 25 chapters, and 50 scenes.");
+  await prisma.user.upsert({
+    where: { email: administratorSeed.email },
+    create: {
+      ...administratorSeed,
+      passwordHash,
+      role: "ADMIN",
+    },
+    update: {
+      username: administratorSeed.username,
+      passwordHash,
+      role: "ADMIN",
+    },
+  });
+
+  console.info("Seeded 6 users (including 1 administrator), 4 public books, 25 chapters, and 50 scenes.");
 }
 
 seed(seedPassword)

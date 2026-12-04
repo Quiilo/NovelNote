@@ -10,6 +10,7 @@ export default function AuthPage({
   formError,
   setFormError,
   onSubmit,
+  onContinueAsGuest,
   toast,
   onCloseToast,
 }) {
@@ -57,9 +58,14 @@ export default function AuthPage({
               </span>
             </label>
             {formError && <p className="form-error" role="alert">{formError}</p>}
-            <button className="button button-primary button-wide" type="submit" disabled={authLoading}>
-              {authLoading ? <><span className="button-spinner" /> Just a moment…</> : <>{authMode === 'login' ? 'Sign in' : 'Create account'} <Icon name="arrow" size={17} /></>}
-            </button>
+            <div className="auth-form-actions">
+              <button className="button button-primary" type="submit" disabled={authLoading}>
+                {authLoading ? <><span className="button-spinner" /> Just a moment…</> : <>{authMode === 'login' ? 'Sign in' : 'Create account'} <Icon name="arrow" size={17} /></>}
+              </button>
+              <button className="button button-outline guest-continue" type="button" onClick={onContinueAsGuest}>
+                Or continue as a guest
+              </button>
+            </div>
           </form>
           <p className="auth-switch">
             {authMode === 'login' ? 'New to NovelNote?' : 'Already have a writing desk?'}

@@ -14,6 +14,7 @@ const collectionQuerySchema = paginationSchema.extend({
 
 const bookQuerySchema = collectionQuerySchema.extend({
   author: z.string().trim().min(1).max(120).optional(),
+  owner: z.enum(["me"]).optional(),
 }).strict();
 
 export function parseBody<T extends z.ZodType>(
