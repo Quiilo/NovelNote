@@ -1,0 +1,1048 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NovelNote API",
+    "version": "1.0.0",
+    "description": "REST API for NovelNote accounts, books, chapters, and scenes. Protected operations use short-lived JWT access tokens."
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "Current NovelNote API"
+    }
+  ],
+  "tags": [
+    { "name": "Health" },
+    { "name": "Statistics" },
+    { "name": "Authentication" },
+    { "name": "Users" },
+    { "name": "Books" },
+    { "name": "Chapters" },
+    { "name": "Scenes" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Check API health",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "API is available.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Health" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public-stats": {
+      "get": {
+        "tags": ["Statistics"],
+        "summary": "Get aggregate statistics for public works",
+        "operationId": "getPublicStats",
+        "responses": {
+          "200": {
+            "description": "Counts for public books, chapters, scenes, and characters.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PublicStats" }
+              }
+            }
+          },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Register an author account",
+        "operationId": "register",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RegisterRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account created and tokens issued.",
+            "headers": {
+              "Location": {
+                "schema": { "type": "string" },
+                "description": "Link to the current user's profile."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthenticationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Sign in",
+        "operationId": "login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tokens issued.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthenticationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Rotate refresh token and issue a new access token",
+        "operationId": "refreshSession",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RefreshRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New access and refresh tokens issued; the submitted refresh token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TokenResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Revoke a refresh-token session",
+        "operationId": "logout",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RefreshRequest" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Session revoked." },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "Get the authenticated user's profile",
+        "operationId": "getCurrentUser",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Current user profile.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Users"],
+        "summary": "Update the authenticated user's email or username",
+        "operationId": "updateCurrentUser",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateProfileRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated profile.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/users/me/dashboard": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "Get profile, writing totals, and recent books",
+        "operationId": "getCurrentUserDashboard",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Dashboard for the authenticated user.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Dashboard" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/books": {
+      "get": {
+        "tags": ["Books"],
+        "summary": "List books readable by the current user",
+        "description": "Anonymous and Reader callers see public books. Authors see their own books plus public books. Administrators can see all books.",
+        "operationId": "listBooks",
+        "security": [{ "BearerAuth": [] }, {}],
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" },
+          { "$ref": "#/components/parameters/SearchQuery" },
+          { "$ref": "#/components/parameters/AuthorQuery" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated books.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookCollection" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "post": {
+        "tags": ["Books"],
+        "summary": "Create a book",
+        "operationId": "createBook",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateBookRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Book created; private by default.",
+            "headers": {
+              "Location": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Book" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/books/{bookId}": {
+      "parameters": [{ "$ref": "#/components/parameters/BookId" }],
+      "get": {
+        "tags": ["Books"],
+        "summary": "Get a book with its chapters and scenes",
+        "operationId": "getBook",
+        "security": [{ "BearerAuth": [] }, {}],
+        "responses": {
+          "200": {
+            "description": "Book and its nested chapters and scenes.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookDetail" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Books"],
+        "summary": "Update a book or change its publication visibility",
+        "operationId": "updateBook",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateBookRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated book.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Book" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Books"],
+        "summary": "Delete a book and its chapters and scenes",
+        "operationId": "deleteBook",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "204": { "description": "Book deleted." },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/books/{bookId}/chapters": {
+      "parameters": [{ "$ref": "#/components/parameters/BookId" }],
+      "get": {
+        "tags": ["Chapters"],
+        "summary": "List chapters in a readable book",
+        "operationId": "listBookChapters",
+        "security": [{ "BearerAuth": [] }, {}],
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" },
+          { "$ref": "#/components/parameters/SearchQuery" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated chapters.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ChapterCollection" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Chapters"],
+        "summary": "Create a chapter in a book",
+        "operationId": "createChapter",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateChapterRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Chapter created.",
+            "headers": {
+              "Location": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Chapter" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/chapters/{chapterId}": {
+      "parameters": [{ "$ref": "#/components/parameters/ChapterId" }],
+      "get": {
+        "tags": ["Chapters"],
+        "summary": "Get a chapter and its scenes",
+        "operationId": "getChapter",
+        "security": [{ "BearerAuth": [] }, {}],
+        "responses": {
+          "200": {
+            "description": "Chapter with its scenes.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ChapterDetail" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Chapters"],
+        "summary": "Update a chapter",
+        "operationId": "updateChapter",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateChapterRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated chapter.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Chapter" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Chapters"],
+        "summary": "Delete a chapter and its scenes",
+        "operationId": "deleteChapter",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "204": { "description": "Chapter deleted." },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/chapters/{chapterId}/scenes": {
+      "parameters": [{ "$ref": "#/components/parameters/ChapterId" }],
+      "get": {
+        "tags": ["Scenes"],
+        "summary": "List scenes in a readable chapter",
+        "operationId": "listChapterScenes",
+        "security": [{ "BearerAuth": [] }, {}],
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" },
+          { "$ref": "#/components/parameters/SearchQuery" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated scenes.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SceneCollection" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Scenes"],
+        "summary": "Create a scene in a chapter",
+        "operationId": "createScene",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateSceneRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Scene created.",
+            "headers": {
+              "Location": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Scene" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/scenes/{sceneId}": {
+      "parameters": [{ "$ref": "#/components/parameters/SceneId" }],
+      "get": {
+        "tags": ["Scenes"],
+        "summary": "Get a scene",
+        "operationId": "getScene",
+        "security": [{ "BearerAuth": [] }, {}],
+        "responses": {
+          "200": {
+            "description": "Scene details.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Scene" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Scenes"],
+        "summary": "Update a scene",
+        "operationId": "updateScene",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateSceneRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated scene.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Scene" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Scenes"],
+        "summary": "Delete a scene",
+        "operationId": "deleteScene",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "204": { "description": "Scene deleted." },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/books/{bookId}/chapters/{chapterId}/scenes/{sceneId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/BookId" },
+        { "$ref": "#/components/parameters/ChapterId" },
+        { "$ref": "#/components/parameters/SceneId" }
+      ],
+      "get": {
+        "tags": ["Scenes"],
+        "summary": "Get a scene through its book and chapter hierarchy",
+        "operationId": "getSceneInBook",
+        "security": [{ "BearerAuth": [] }, {}],
+        "responses": {
+          "200": {
+            "description": "Scene details after verifying the book, chapter, and scene relationship.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Scene" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Use the accessToken returned from registration, login, or refresh."
+      }
+    },
+    "parameters": {
+      "BookId": {
+        "name": "bookId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1 }
+      },
+      "ChapterId": {
+        "name": "chapterId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1 }
+      },
+      "SceneId": {
+        "name": "sceneId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1 }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 }
+      },
+      "Offset": {
+        "name": "offset",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 0, "default": 0 }
+      },
+      "SearchQuery": {
+        "name": "q",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string", "minLength": 1, "maxLength": 120 }
+      },
+      "AuthorQuery": {
+        "name": "author",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string", "minLength": 1, "maxLength": 120 }
+      }
+    },
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "const": "ok" }
+        }
+      },
+      "PublicStats": {
+        "type": "object",
+        "required": ["publicBooks", "publicChapters", "publicScenes", "charactersWritten"],
+        "properties": {
+          "publicBooks": { "type": "integer", "minimum": 0 },
+          "publicChapters": { "type": "integer", "minimum": 0 },
+          "publicScenes": { "type": "integer", "minimum": 0 },
+          "charactersWritten": { "type": "string", "pattern": "^[0-9]+$" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string" },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["path", "message"],
+              "properties": {
+                "path": { "type": "string" },
+                "message": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "Links": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "required": ["href"],
+          "properties": {
+            "href": { "type": "string" },
+            "method": { "type": "string", "enum": ["GET", "POST", "PATCH", "DELETE"] }
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "required": ["id", "email", "username", "role", "createdAt", "updatedAt", "_links"],
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "username": { "type": "string" },
+          "role": { "type": "string", "enum": ["ADMIN", "AUTHOR", "READER"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "_links": { "$ref": "#/components/schemas/Links" }
+        }
+      },
+      "Book": {
+        "type": "object",
+        "required": ["id", "title", "author", "isPublic", "createdAt", "updatedAt", "_links"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "author": { "type": "string" },
+          "description": { "type": ["string", "null"] },
+          "isPublic": { "type": "boolean" },
+          "userId": { "type": ["string", "null"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "_links": { "$ref": "#/components/schemas/Links" }
+        }
+      },
+      "BookDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Book" },
+          {
+            "type": "object",
+            "required": ["chapters"],
+            "properties": {
+              "chapters": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/ChapterDetail" }
+              }
+            }
+          }
+        ]
+      },
+      "Chapter": {
+        "type": "object",
+        "required": ["id", "title", "bookId", "createdAt", "updatedAt", "_links"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "summary": { "type": ["string", "null"] },
+          "bookId": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "_links": { "$ref": "#/components/schemas/Links" }
+        }
+      },
+      "ChapterDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Chapter" },
+          {
+            "type": "object",
+            "properties": {
+              "scenes": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Scene" }
+              }
+            }
+          }
+        ]
+      },
+      "Scene": {
+        "type": "object",
+        "required": ["id", "title", "content", "chapterId", "createdAt", "updatedAt", "_links"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "content": { "type": "string" },
+          "chapterId": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "_links": { "$ref": "#/components/schemas/Links" }
+        }
+      },
+      "Pagination": {
+        "type": "object",
+        "required": ["limit", "offset", "total"],
+        "properties": {
+          "limit": { "type": "integer" },
+          "offset": { "type": "integer" },
+          "total": { "type": "integer" }
+        }
+      },
+      "BookCollection": {
+        "type": "object",
+        "required": ["data", "pagination", "_links"],
+        "properties": {
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } },
+          "pagination": { "$ref": "#/components/schemas/Pagination" },
+          "_links": { "$ref": "#/components/schemas/Links" }
+        }
+      },
+      "ChapterCollection": {
+        "type": "object",
+        "required": ["data", "pagination", "_links"],
+        "properties": {
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/Chapter" } },
+          "pagination": { "$ref": "#/components/schemas/Pagination" },
+          "_links": { "$ref": "#/components/schemas/Links" }
+        }
+      },
+      "SceneCollection": {
+        "type": "object",
+        "required": ["data", "pagination", "_links"],
+        "properties": {
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/Scene" } },
+          "pagination": { "$ref": "#/components/schemas/Pagination" },
+          "_links": { "$ref": "#/components/schemas/Links" }
+        }
+      },
+      "Dashboard": {
+        "type": "object",
+        "required": ["profile", "summary", "recentBooks", "_links"],
+        "properties": {
+          "profile": { "$ref": "#/components/schemas/User" },
+          "summary": {
+            "type": "object",
+            "required": ["books", "chapters", "scenes"],
+            "properties": {
+              "books": { "type": "integer" },
+              "chapters": { "type": "integer" },
+              "scenes": { "type": "integer" }
+            }
+          },
+          "recentBooks": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                { "$ref": "#/components/schemas/Book" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "_count": {
+                      "type": "object",
+                      "properties": { "chapters": { "type": "integer" } }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "_links": { "$ref": "#/components/schemas/Links" }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["email", "username", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          "password": { "type": "string", "minLength": 12, "maxLength": 128 }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string", "minLength": 1, "maxLength": 128 }
+        }
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "required": ["refreshToken"],
+        "properties": {
+          "refreshToken": { "type": "string", "minLength": 1, "maxLength": 256 }
+        }
+      },
+      "TokenResponse": {
+        "type": "object",
+        "required": ["accessToken", "refreshToken"],
+        "properties": {
+          "accessToken": { "type": "string" },
+          "refreshToken": { "type": "string" }
+        }
+      },
+      "AuthenticationResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/TokenResponse" },
+          {
+            "type": "object",
+            "required": ["user"],
+            "properties": {
+              "user": { "$ref": "#/components/schemas/User" }
+            }
+          }
+        ]
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_]+$"
+          }
+        }
+      },
+      "CreateBookRequest": {
+        "type": "object",
+        "required": ["title", "author"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "description": { "type": ["string", "null"], "maxLength": 10000 },
+          "isPublic": { "type": "boolean", "default": false }
+        }
+      },
+      "UpdateBookRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "description": { "type": ["string", "null"], "maxLength": 10000 },
+          "isPublic": { "type": "boolean" }
+        }
+      },
+      "CreateChapterRequest": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "summary": { "type": ["string", "null"], "maxLength": 10000 }
+        }
+      },
+      "UpdateChapterRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "summary": { "type": ["string", "null"], "maxLength": 10000 }
+        }
+      },
+      "CreateSceneRequest": {
+        "type": "object",
+        "required": ["title", "content"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "content": { "type": "string", "maxLength": 800000 }
+        }
+      },
+      "UpdateSceneRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "content": { "type": "string", "maxLength": 800000 }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Request validation failed.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Authentication is required or the supplied credentials/token are invalid or expired.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The caller does not have a role or ownership permission for this operation.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "The resource does not exist or is outside the caller's readable scope.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "A unique value or relationship conflicts with existing data.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "The database is temporarily unavailable.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    }
+  }
+}

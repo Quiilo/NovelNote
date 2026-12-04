@@ -17,6 +17,21 @@ test("health endpoint remains available", async (t) => {
   assert.deepEqual(await response.json(), { status: "ok" });
 });
 
+test("OpenAPI specification and Swagger UI are served", async (t) => {
+  const app = createApp({} as unknown as PrismaClient, testSecret);
+  const { baseUrl } = await listen(app, t);
+
+  const specification = await fetch(`${baseUrl}/api/openapi.json`);
+  assert.equal(specification.status, 200);
+  const document = await specification.json();
+  assert.equal(document.openapi, "3.1.0");
+  assert.ok(document.paths["/auth/login"]);
+
+  const documentation = await fetch(`${baseUrl}/api/docs/`);
+  assert.equal(documentation.status, 200);
+  assert.match(await documentation.text(), /swagger-ui/);
+});
+
 test("auth sessions, roles, publication, and resource access are enforced", async (t) => {
   const database = new InMemoryPrisma();
   const app = createApp(database as unknown as PrismaClient, testSecret);

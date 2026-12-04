@@ -443,7 +443,6 @@
   height: auto;
   position: relative;
   filter: drop-shadow(0 10px 12px rgba(47, 32, 18, 0.19));
-  animation: gentle-float 5s ease-in-out infinite;
 }
 
 .stats-grid {
@@ -1748,18 +1747,6 @@
   line-height: 1.8;
 }
 
-.auth-illustration {
-  width: min(410px, 100%);
-  max-width: 100%;
-  height: auto;
-  max-height: 275px;
-  margin: 12px 0 0 -18px;
-  display: block;
-  object-fit: contain;
-  filter: drop-shadow(0 12px 12px rgba(57, 69, 51, 0.08));
-  animation: gentle-float 6s ease-in-out infinite;
-}
-
 .auth-note {
   margin-top: -1px;
   display: inline-flex;
@@ -2368,14 +2355,6 @@
   .auth-lede {
     max-width: 300px;
     font-size: 10px;
-  }
-
-  .auth-illustration {
-    width: 135px;
-    max-height: 135px;
-    margin: 0 0 0 -6px;
-    grid-column: 2;
-    grid-row: 1 / span 4;
   }
 
   .auth-note {

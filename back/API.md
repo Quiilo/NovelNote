@@ -31,6 +31,13 @@ domain resources, as well as a hierarchical route that verifies every parent.
 chapters, scenes, and the total number of characters (including whitespace) in
 published scene text.
 
+## OpenAPI and Swagger UI
+
+The OpenAPI 3.1 specification is maintained in `back/openapi.json`, served at
+`/api/openapi.json`, and rendered by Swagger UI at `/api/docs`. Use the
+**Authorize** button in Swagger UI to provide an access token for protected
+operations.
+
 ## Roles and book visibility
 
 There are three roles:
@@ -66,7 +73,11 @@ current refresh token in the same JSON shape and revokes that session. Revocatio
 also invalidates its access tokens immediately. Logging out one session does not
 revoke other sessions.
 
-## Filtering and pagination
+There is no separate access-token deny-list table. Each JWT's `jti` claim
+identifies its database session; the authentication middleware checks that
+session's existence, expiration, and `revokedAt` value on each protected request.
+
+## Filtering and paging
 
 All collection routes accept `limit` (1-100, default 50), `offset` (default 0),
 and `q` (case-insensitive substring search). Anonymous and Reader requests are
@@ -91,6 +102,30 @@ Collection responses include `data`, pagination metadata (`limit`, `offset`,
 where applicable. Resource responses include `_links` for the resource and its
 parent/child resources and supported update/delete actions.
 
+## Bruno request collection
+
+The `NovelNote` Bruno collection contains a request for each of the 25 API
+endpoints, grouped into Auth, Books, Chapters, Health, Scenes, Statistics, and
+Users. Select the `testing` environment and set `seedPassword` to the same value
+as `SEED_USER_PASSWORD` in `back\.env`.
+
+Sign in with `harbor-author@example.test` to populate the access and refresh
+token variables. Create a book, then a chapter, then a scene; successful create
+responses automatically save their IDs to the environment for the dependent
+requests. Change the email and username in the Register request before using it
+again, since those fields must be unique.
+
+Run the delete requests only after the matching read and update requests. Delete
+the scene, then its chapter, then its book. Run Logout last because it revokes
+the refresh token currently stored in the environment.
+
+For a fast walkthrough, select the `testing` environment and run the
+`15-second-tour` folder. Its 25 requests are ordered so each operation has the
+IDs and authentication it needs; it creates and removes a temporary book,
+chapter, and scene. Register intentionally uses the existing seeded email, so
+it demonstrates the duplicate-account response without creating another user.
+Keep the API and database running; total time depends on local response speed.
+
 ## Status codes
 
 - `200`: successful read or update.
@@ -110,10 +145,12 @@ Unexpected internal failures still use `500`;
 ## Development sample data
 
 After applying migrations, put a private `SEED_USER_PASSWORD` of at least 12
-characters in `back\.env`, then run `npm run db:seed` from `back`. The idempotent
-seed creates five demo accounts, five books, 25 chapters, and 125 scenes with
-descriptive sample content. Each demo account uses the configured seed password;
-the `.test` email addresses are reserved for examples, not real mailboxes.
+characters in `back\.env`, then run `npm run db:seed` from `back`. The seed
+replaces the five demo accounts and their works, then creates five demo accounts,
+five books, 25 chapters, and 50 scenes. Four books are public and one is private.
+Each demo account uses the configured seed password; the `.test` email
+addresses are reserved for examples, not real mailboxes.
 
-Use the seeded account `harbor-author@example.test` to log in. Seeded books are
-private by default; publish a book explicitly to make it visible to Readers.
+Use the seeded account `harbor-author@example.test` to log in. The public books
+are available to anonymous visitors and Readers; the private seed book is visible
+only to its author and administrators.
