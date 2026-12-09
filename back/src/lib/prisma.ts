@@ -8,6 +8,9 @@ if (!connectionString) {
   throw new Error("DATABASE_URL must be set before starting the API.");
 }
 
-const adapter = new PrismaPg({ connectionString });
+const url = new URL(connectionString);
+url.searchParams.delete("sslmode");
+
+const adapter = new PrismaPg({ connectionString: url.toString(), ssl: { rejectUnauthorized: false } });
 
 export const prisma = new PrismaClient({ adapter });
