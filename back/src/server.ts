@@ -18,8 +18,8 @@ const app = createApp(prisma, new TextEncoder().encode(jwtSecretValue));
 async function startServer(): Promise<void> {
   await prisma.$connect();
 
-  const server = app.listen(port, () => {
-    console.info(`API listening on http://localhost:${port}`);
+  const server = app.listen(port, "0.0.0.0", () => {
+    console.info(`API listening on ${port}`);
   });
 
   const shutdown = (signal: NodeJS.Signals): void => {
