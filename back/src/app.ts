@@ -1,8 +1,11 @@
 import express from "express";
 import type { ErrorRequestHandler } from "express";
+import swaggerUi from "swagger-ui-express";
 import { z } from "zod";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import openApiDocument from "../openapi.json" with { type: "json" };
 import { ApiError } from "./lib/api-error.js";
+import { createAdminRouter } from "./routes/admin.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { createBooksRouter } from "./routes/books.js";
 import { createChaptersRouter } from "./routes/chapters.js";
@@ -17,11 +20,17 @@ export function createApp(
   app.disable("x-powered-by");
   app.use(express.json({ limit: "1mb" }));
 
+  app.get("/api/openapi.json", (_request, response) => {
+    response.json(openApiDocument);
+  });
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
+
   app.get("/api/health", (_request, response) => {
     response.status(200).json({ status: "ok" });
   });
 
   app.use("/api", createAuthRouter(prisma, jwtSecret));
+  app.use("/api", createAdminRouter(prisma, jwtSecret));
   app.use("/api", createBooksRouter(prisma, jwtSecret));
   app.use("/api", createChaptersRouter(prisma, jwtSecret));
   app.use("/api", createScenesRouter(prisma, jwtSecret));
@@ -54,6 +63,11 @@ export function createApp(
 
     if (hasErrorCode(error, "P2003")) {
       response.status(409).json({ error: "The requested change conflicts with related records." });
+      return;
+    }
+
+    if (hasErrorCode(error, "P2034")) {
+      response.status(409).json({ error: "The request conflicted with another update. Please retry." });
       return;
     }
 

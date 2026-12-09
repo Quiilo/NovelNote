@@ -15,7 +15,10 @@ export function withUserLinks<T extends { id: string }>(user: T) {
   };
 }
 
-export function withBookLinks<T extends { id: string }>(book: T) {
+export function withBookLinks<T extends { id: string }>(
+  book: T,
+  canManage = true,
+) {
   const self = `/api/books/${encodeURIComponent(book.id)}`;
 
   return {
@@ -24,14 +27,19 @@ export function withBookLinks<T extends { id: string }>(book: T) {
       self: { href: self },
       collection: { href: "/api/books" },
       chapters: { href: `${self}/chapters` },
-      update: { href: self, method: "PATCH" as const },
-      delete: { href: self, method: "DELETE" as const },
+      ...(canManage
+        ? {
+            update: { href: self, method: "PATCH" as const },
+            delete: { href: self, method: "DELETE" as const },
+          }
+        : {}),
     },
   };
 }
 
 export function withChapterLinks<T extends { id: string; bookId: string }>(
   chapter: T,
+  canManage = true,
 ) {
   const self = `/api/chapters/${encodeURIComponent(chapter.id)}`;
   const book = `/api/books/${encodeURIComponent(chapter.bookId)}`;
@@ -42,8 +50,12 @@ export function withChapterLinks<T extends { id: string; bookId: string }>(
       self: { href: self },
       book: { href: book },
       scenes: { href: `${self}/scenes` },
-      update: { href: self, method: "PATCH" as const },
-      delete: { href: self, method: "DELETE" as const },
+      ...(canManage
+        ? {
+            update: { href: self, method: "PATCH" as const },
+            delete: { href: self, method: "DELETE" as const },
+          }
+        : {}),
     },
   };
 }
@@ -51,6 +63,7 @@ export function withChapterLinks<T extends { id: string; bookId: string }>(
 export function withSceneLinks<T extends { id: string; chapterId: string }>(
   scene: T,
   bookId: string,
+  canManage = true,
 ) {
   const self = `/api/scenes/${encodeURIComponent(scene.id)}`;
   const chapter = `/api/chapters/${encodeURIComponent(scene.chapterId)}`;
@@ -62,8 +75,12 @@ export function withSceneLinks<T extends { id: string; chapterId: string }>(
       self: { href: self },
       chapter: { href: chapter },
       book: { href: book },
-      update: { href: self, method: "PATCH" as const },
-      delete: { href: self, method: "DELETE" as const },
+      ...(canManage
+        ? {
+            update: { href: self, method: "PATCH" as const },
+            delete: { href: self, method: "DELETE" as const },
+          }
+        : {}),
     },
   };
 }
@@ -72,16 +89,19 @@ export function collectionLinks(
   self: string,
   createHref: string,
   pagination: { limit: number; offset: number; total: number },
+  canCreate = true,
 ): Record<string, ApiLink> {
   const { limit, offset, total } = pagination;
   const lastOffset = total === 0 ? 0 : Math.floor((total - 1) / limit) * limit;
   const links: Record<string, ApiLink> = {
     self: { href: self },
-    create: { href: createHref, method: "POST" },
     first: { href: pageHref(self, 0) },
     last: { href: pageHref(self, lastOffset) },
   };
 
+  if (canCreate) {
+    links.create = { href: createHref, method: "POST" };
+  }
   if (offset > 0) {
     links.previous = { href: pageHref(self, Math.max(0, offset - limit)) };
   }

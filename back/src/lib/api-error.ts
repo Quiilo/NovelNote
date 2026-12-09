@@ -1,3 +1,5 @@
+import type { UserRole } from "../../generated/prisma/client.js";
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -18,4 +20,20 @@ export function getUserId(response: {
   }
 
   return userId;
+}
+
+export function getUserRole(response: {
+  locals: Record<string, unknown>;
+}): UserRole {
+  const { userRole } = response.locals;
+
+  if (
+    userRole !== "ADMIN" &&
+    userRole !== "AUTHOR" &&
+    userRole !== "READER"
+  ) {
+    throw new ApiError(401, "Authentication required.");
+  }
+
+  return userRole;
 }

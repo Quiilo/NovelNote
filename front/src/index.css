@@ -1,0 +1,87 @@
+:root {
+  font-family: 'DM Sans', sans-serif;
+  color: #38291d;
+  background: #e7d7bb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --canvas: #e7d7bb;
+  --paper: #f8eed9;
+  --ink: #36251f;
+  --muted: #746253;
+  --forest: #6b4937;
+  --forest-dark: #4c322b;
+  --sage-pale: #efe1c5;
+  --accent: #607a68;
+  --accent-dark: #455d4d;
+  --accent-soft: #e4ebe3;
+  --accent-pale: #f1f4ef;
+  --accent-border: #b6c4b4;
+  --clay: #c59a46;
+  --line: #d7c19a;
+  --danger: #a44332;
+  --danger-pale: #fbefeb;
+  --serif: 'Lora', Georgia, serif;
+  --sans: 'DM Sans', 'Segoe UI', sans-serif;
+  --shadow-card: 0 12px 27px rgba(71, 48, 26, 0.11);
+
+  font-size: 14px;
+  font-weight: 400;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(196, 158, 95, 0.2), transparent 34%),
+    radial-gradient(ellipse at 89% 75%, rgba(152, 108, 61, 0.15), transparent 37%),
+    repeating-linear-gradient(45deg, rgba(102, 74, 41, 0.026) 0, rgba(102, 74, 41, 0.026) 1px, transparent 1px, transparent 5px),
+    var(--canvas);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  font-family: var(--sans);
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(96, 122, 104, 0.48);
+  outline-offset: 2px;
+}
+
+::selection {
+  color: #fff;
+  background: var(--accent);
+}
+
+#root {
+  min-height: 100vh;
+}

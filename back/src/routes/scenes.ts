@@ -1,11 +1,20 @@
 import { Router } from "express";
 import { z } from "zod";
 import type { PrismaClient } from "../../generated/prisma/client.js";
-import { ApiError, getUserId } from "../lib/api-error.js";
+import { ApiError, getUserId, getUserRole } from "../lib/api-error.js";
+import {
+  bookManageWhere,
+  bookReadWhere,
+  canManageBook,
+} from "../lib/book-access.js";
 import { withSceneLinks } from "../lib/hypermedia.js";
 import { createSceneSchema } from "../lib/resource-schemas.js";
 import { parseBody, parseId } from "../lib/validation.js";
-import { authenticate } from "../middleware/authenticate.js";
+import {
+  authenticate,
+  optionalAuthenticate,
+} from "../middleware/authenticate.js";
+import { requireRole } from "../middleware/authorize.js";
 
 const updateSceneSchema = createSceneSchema
   .partial()
@@ -23,16 +32,31 @@ export function createScenesRouter(
 
   router.get(
     "/scenes/:sceneId",
-    authenticate(secret),
+    optionalAuthenticate(secret, prisma),
     async (request, response) => {
-      const userId = getUserId(response);
+      const userRole = getUserRole(response);
+      const userId =
+        typeof response.locals.userId === "string"
+          ? response.locals.userId
+          : undefined;
       const sceneId = parseId(request.params.sceneId);
       const scene = await prisma.scene.findFirst({
         where: {
           id: sceneId,
-          chapter: { is: { book: { is: { userId } } } },
+          chapter: {
+            is: {
+              book: { is: bookReadWhere(userRole, userId) },
+            },
+          },
         },
-        include: { chapter: { select: { bookId: true } } },
+        include: {
+          chapter: {
+            select: {
+              bookId: true,
+              book: { select: { userId: true } },
+            },
+          },
+        },
       });
 
       if (!scene) {
@@ -40,21 +64,33 @@ export function createScenesRouter(
       }
 
       const { chapter, ...sceneData } = scene;
-      response.json(withSceneLinks(sceneData, chapter.bookId));
+      response.json(
+        withSceneLinks(
+          sceneData,
+          chapter.bookId,
+          canManageBook(userRole, userId, chapter.book.userId),
+        ),
+      );
     },
   );
 
   router.patch(
     "/scenes/:sceneId",
-    authenticate(secret),
+    authenticate(secret, prisma),
+    requireRole("AUTHOR", "ADMIN"),
     async (request, response) => {
       const userId = getUserId(response);
+      const userRole = getUserRole(response);
       const sceneId = parseId(request.params.sceneId);
       const input = parseBody(updateSceneSchema, request.body);
       const result = await prisma.scene.updateMany({
         where: {
           id: sceneId,
-          chapter: { is: { book: { is: { userId } } } },
+          chapter: {
+            is: {
+              book: { is: bookManageWhere(userRole, userId) },
+            },
+          },
         },
         data: input,
       });
@@ -66,7 +102,11 @@ export function createScenesRouter(
       const scene = await prisma.scene.findFirst({
         where: {
           id: sceneId,
-          chapter: { is: { book: { is: { userId } } } },
+          chapter: {
+            is: {
+              book: { is: bookManageWhere(userRole, userId) },
+            },
+          },
         },
         include: { chapter: { select: { bookId: true } } },
       });
@@ -76,20 +116,26 @@ export function createScenesRouter(
       }
 
       const { chapter, ...sceneData } = scene;
-      response.json(withSceneLinks(sceneData, chapter.bookId));
+      response.json(withSceneLinks(sceneData, chapter.bookId, true));
     },
   );
 
   router.delete(
     "/scenes/:sceneId",
-    authenticate(secret),
+    authenticate(secret, prisma),
+    requireRole("AUTHOR", "ADMIN"),
     async (request, response) => {
       const userId = getUserId(response);
+      const userRole = getUserRole(response);
       const sceneId = parseId(request.params.sceneId);
       const result = await prisma.scene.deleteMany({
         where: {
           id: sceneId,
-          chapter: { is: { book: { is: { userId } } } },
+          chapter: {
+            is: {
+              book: { is: bookManageWhere(userRole, userId) },
+            },
+          },
         },
       });
 
@@ -103,9 +149,13 @@ export function createScenesRouter(
 
   router.get(
     "/books/:bookId/chapters/:chapterId/scenes/:sceneId",
-    authenticate(secret),
+    optionalAuthenticate(secret, prisma),
     async (request, response) => {
-      const userId = getUserId(response);
+      const userRole = getUserRole(response);
+      const userId =
+        typeof response.locals.userId === "string"
+          ? response.locals.userId
+          : undefined;
       const bookId = parseId(request.params.bookId);
       const chapterId = parseId(request.params.chapterId);
       const sceneId = parseId(request.params.sceneId);
@@ -117,8 +167,18 @@ export function createScenesRouter(
             is: {
               id: chapterId,
               bookId,
-              book: { is: { id: bookId, userId } },
+              book: {
+                is: {
+                  id: bookId,
+                  ...bookReadWhere(userRole, userId),
+                },
+              },
             },
+          },
+        },
+        include: {
+          chapter: {
+            select: { book: { select: { userId: true } } },
           },
         },
       });
@@ -130,7 +190,14 @@ export function createScenesRouter(
         );
       }
 
-      response.json(withSceneLinks(scene, bookId));
+      const { chapter, ...sceneData } = scene;
+      response.json(
+        withSceneLinks(
+          sceneData,
+          bookId,
+          canManageBook(userRole, userId, chapter.book.userId),
+        ),
+      );
     },
   );
 

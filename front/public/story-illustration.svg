@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 340" fill="none">
+  <defs>
+    <linearGradient id="page" x1="102" y1="170" x2="312" y2="285" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFDF5"/>
+      <stop offset="1" stop-color="#E9E5D4"/>
+    </linearGradient>
+    <linearGradient id="cover" x1="108" y1="187" x2="315" y2="279" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D2AA7A"/>
+      <stop offset="1" stop-color="#A97C59"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="66" y1="70" x2="155" y2="186" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B9C9A7"/>
+      <stop offset="1" stop-color="#718A6C"/>
+    </linearGradient>
+    <filter id="shadow" x="48" y="58" width="326" height="270" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feColorMatrix in="SourceAlpha" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+      <feOffset dy="12"/>
+      <feGaussianBlur stdDeviation="11"/>
+      <feComposite in2="hardAlpha" operator="out"/>
+      <feColorMatrix values="0 0 0 0 0.13 0 0 0 0 0.19 0 0 0 0 0.14 0 0 0 0.2 0"/>
+      <feBlend in2="BackgroundImageFix" result="effect1_dropShadow"/>
+      <feBlend in="SourceGraphic" in2="effect1_dropShadow" result="shape"/>
+    </filter>
+  </defs>
+  <circle cx="211" cy="170" r="127" fill="#F2EDE0" fill-opacity=".12"/>
+  <circle cx="211" cy="170" r="147" stroke="#E9E1CE" stroke-opacity=".27"/>
+  <g filter="url(#shadow)">
+    <path d="M104 116c37-20 73-16 108 9 35-25 71-29 108-9v142c-39-21-76-17-108 10-32-27-69-31-108-10V116Z" fill="url(#page)" stroke="#E7DDC9" stroke-width="3"/>
+    <path d="M212 125v143" stroke="#D3CCB9" stroke-width="3"/>
+    <path d="M124 145c23-9 44-7 64 6M124 163c20-7 39-5 57 5M124 181c18-5 36-4 53 4M124 199c16-4 32-2 48 4" stroke="#C9C6B7" stroke-width="3" stroke-linecap="round"/>
+    <path d="M234 146c20-13 41-15 64-6M234 166c18-10 37-12 57-5M234 185c17-8 35-9 53-4M234 203c16-6 32-8 48-4" stroke="#C9C6B7" stroke-width="3" stroke-linecap="round"/>
+    <path d="M100 260c39-18 77-11 112 18 35-29 73-36 112-18l-7 18c-39-15-73-8-105 23-32-31-66-38-105-23l-7-18Z" fill="url(#cover)"/>
+    <path d="M212 278v23" stroke="#8F684E" stroke-width="3"/>
+  </g>
+  <path d="M91 166c-26-29-28-56-6-82 29 19 41 43 34 71M99 164c-3-31 6-54 29-69 14 29 11 54-9 76M94 181c-31-12-47-33-45-64 32 7 52 24 58 51" fill="url(#leaf)" stroke="#789071" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M315 166c25-25 28-49 10-72-27 15-39 36-36 64M319 174c29-9 45-27 46-55-29 4-47 19-53 43M311 157c0-26-11-46-34-59-11 26-7 48 12 67" fill="url(#leaf)" stroke="#789071" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M76 84c4 11 9 21 16 31M103 103c1 10-1 19-5 28M58 127c13 3 24 9 33 18M342 101c-8 10-15 19-21 29M360 130c-12 4-22 10-30 18M281 103c-2 10 0 20 5 29" stroke="#617B61" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="274" cy="75" r="3" fill="#E8C994"/>
+  <circle cx="135" cy="66" r="2.5" fill="#D9C08F"/>
+  <circle cx="360" cy="177" r="2.5" fill="#D9C08F"/>
+</svg>
