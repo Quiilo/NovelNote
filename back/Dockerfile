@@ -5,6 +5,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
+COPY openapi.json ./
 RUN npm ci
 
 FROM dependencies AS build
